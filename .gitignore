@@ -1,0 +1,18 @@
+# 编译输出
+*.o
+*.out
+*.exe
+bin/
+build/
+
+# 调试文件
+*.dSYM/
+*.su
+*.idb
+*.pdb
+
+# 日志文件
+*.log
+
+# VSCode配置（可选提交）
+.vscode/settings.json
