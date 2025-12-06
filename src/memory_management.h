@@ -16,8 +16,8 @@ extern block_t *freelist;
 
 // 函数原型声明
 void initialize_memory_pool();
-void *MyMalloc(size_t needsize);
-void MyFree(void* ptr);
+void *_malloc(size_t needsize);
+void _free(void* ptr);
 void split_block(block_t *fitting_slot, size_t needsize);
 void merge();
 
