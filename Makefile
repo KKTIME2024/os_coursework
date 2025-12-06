@@ -6,7 +6,7 @@ CFLAGS = -Wall -Wextra -std=c99 -g
 INCLUDES = -I. -Iinclude
 
 # 目标文件
-TARGETS = memory_consumption memory_management_test test_script comprehensive_test boundary_test demo_memory_management dynamic_expansion_test simple_expansion_test
+TARGETS = memory_consumption memory_management_test test_script comprehensive_test boundary_test demo_memory_management dynamic_expansion_test simple_expansion_test return_to_os_test
 
 # 源文件
 MM_SRC = src/memory_management.c
@@ -27,6 +27,8 @@ SIMPLE_EXPANSION_TEST_SRC = tests/simple_expansion_test.c
 SIMPLE_EXPANSION_TEST_OBJ = $(SIMPLE_EXPANSION_TEST_SRC:.c=.o)
 DEMO_SRC = demo_memory_management.c
 DEMO_OBJ = $(DEMO_SRC:.c=.o)
+RETURN_TO_OS_TEST_SRC = tests/return_to_os_test.c
+RETURN_TO_OS_TEST_OBJ = $(RETURN_TO_OS_TEST_SRC:.c=.o)
 
 # 默认目标
 all: $(TARGETS)
@@ -63,6 +65,10 @@ dynamic_expansion_test: $(MM_OBJ) $(DYNAMIC_EXPANSION_TEST_OBJ)
 simple_expansion_test: $(MM_OBJ) $(SIMPLE_EXPANSION_TEST_OBJ)
 	$(CC) $(CFLAGS) $(INCLUDES) -o $@ $^
 
+# 编译内存返回操作系统测试程序
+return_to_os_test: $(MM_OBJ) $(RETURN_TO_OS_TEST_OBJ)
+	$(CC) $(CFLAGS) $(INCLUDES) -o $@ $^
+
 # 编译规则
 %.o: %.c
 	$(CC) $(CFLAGS) $(INCLUDES) -c -o $@ $<
@@ -96,6 +102,10 @@ run_boundary_test:
 # 运行演示程序
 run_demo:
 	./demo_memory_management
+
+# 运行内存返回操作系统测试
+run_return_to_os_test:
+	./return_to_os_test
 
 # 运行动态扩展测试
 run_dynamic_expansion_test:

@@ -1,6 +1,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h> // 包含sbrk函数的声明
 #include <sys/mman.h> // 包含mmap函数的声明
 #include "../include/memory_management.h"
@@ -254,25 +255,143 @@ void try_return_to_os(block_t *block) {
         return;
     }
     
+    // 保存块的大小，因为调用munmap后将无法访问
+    size_t block_size = block->size;
+    
+    // 检查块是否是内存池的初始块
+    int is_initial_block = (block == freelist);
+    
     // 从空闲链表中移除该块
     remove_from_free_list(block);
     
     // 使用munmap释放内存
-    if (munmap(block, block->size) == -1) {
+    if (munmap(block, block_size) == -1) {
         perror("munmap failed to release memory");
         // 如果释放失败，重新添加回空闲链表
         add_to_free_list(block);
         return;
     }
     
-    printf("✓ Successfully returned %zu bytes to OS\n", block->size);
+    // 如果释放的是初始块，更新freelist指针
+    if (is_initial_block) {
+        freelist = NULL;
+    }
+    
+    printf("✓ Successfully returned %zu bytes to OS\n", block_size);
+}
+
+// 收集所有块（包括已分配和空闲）到一个数组中，便于排序和合并
+block_t** collect_all_blocks(int* count) {
+    int max_blocks = 1000; // 假设最大块数，可根据实际情况调整
+    block_t** blocks = (block_t**)malloc(max_blocks * sizeof(block_t*));
+    if (!blocks) return NULL;
+    
+    int idx = 0;
+    
+    // 先收集初始内存池中的所有块
+    if (freelist != NULL) {
+        blocks[idx++] = freelist;
+        block_t* current = freelist;
+        
+        // 遍历初始内存池中的所有块
+        while (current != NULL && idx < max_blocks) {
+            // 计算下一个块的地址
+            char* next_block_addr = (char*)current + current->size;
+            
+            // 检查是否还有下一个块（简单的启发式方法，检查地址是否在初始内存池范围内）
+            if (next_block_addr < (char*)freelist + 2000) {
+                current = (block_t*)next_block_addr;
+                blocks[idx++] = current;
+            } else {
+                break;
+            }
+        }
+    }
+    
+    // 然后收集所有通过mmap分配的块
+    // 遍历所有分离空闲链表
+    for (int i = 0; i < NUM_FREE_LISTS; i++) {
+        block_t* current = free_lists[i];
+        while (current != NULL && idx < max_blocks) {
+            // 检查该块是否已经在数组中
+            int found = 0;
+            for (int j = 0; j < idx; j++) {
+                if (blocks[j] == current) {
+                    found = 1;
+                    break;
+                }
+            }
+            
+            if (!found) {
+                blocks[idx++] = current;
+            }
+            
+            current = current->next;
+        }
+    }
+    
+    *count = idx;
+    return blocks;
+}
+
+// 按内存地址排序块的比较函数
+int compare_blocks(const void* a, const void* b) {
+    block_t* block_a = *(block_t**)a;
+    block_t* block_b = *(block_t**)b;
+    return (char*)block_a - (char*)block_b;
 }
 
 // merge函数：合并相邻的空闲区块
-// 注意：对于mmap实现，我们不再尝试合并相邻块，因为每个块都是独立分配的
 void merge()
 {
-    return; // 对于mmap实现，合并功能暂不支持
+    int count;
+    block_t** blocks = collect_all_blocks(&count);
+    if (!blocks || count <= 1) {
+        free(blocks);
+        return;
+    }
+    
+    // 按内存地址排序
+    qsort(blocks, count, sizeof(block_t*), compare_blocks);
+    
+    // 遍历所有块，查找并合并相邻空闲块
+    for (int i = 0; i < count - 1; i++) {
+        block_t* current = blocks[i];
+        block_t* next_block = blocks[i + 1];
+        
+        // 跳过无效的块
+        if (!current || !next_block) continue;
+        
+        // 只有当两个块都空闲时才合并
+        if (current->free == 1 && next_block->free == 1) {
+            // 计算当前块的结束地址
+            char* current_end = (char*)current + current->size;
+            
+            // 检查下一个块是否物理相邻
+            if ((char*)next_block == current_end) {
+                // 两个块相邻，开始合并
+                
+                // 1. 从分离空闲链表中移除两个块
+                remove_from_free_list(current);
+                remove_from_free_list(next_block);
+                
+                // 2. 合并块
+                current->size += next_block->size;
+                current->free = 1;
+                
+                // 3. 更新边界标签
+                update_boundary_tag(current);
+                
+                // 4. 将合并后的块添加到新的大小类中
+                add_to_free_list(current);
+                
+                // 5. 标记下一个块为已合并（设置为NULL）
+                blocks[i + 1] = NULL;
+            }
+        }
+    }
+    
+    free(blocks);
 }
 
 // _free()函数实现
@@ -282,12 +401,24 @@ void _free(void* ptr)
         return;  // 检查空指针
     }
     
+    // 防止指针下溢
+    if ((uintptr_t)ptr < sizeof(block_t)) {
+        // 指针过小，无法指向有效块
+        return;
+    }
+    
     // 计算区块头部指针
     block_t* current = (block_t*)((char*)ptr - sizeof(block_t)); 
     
+    // 检查块大小是否有效（至少包含头部和边界标签）
+    if (current->size < sizeof(block_t) + sizeof(boundary_tag)) {
+        // 块大小过小，无效
+        return;
+    }
+    
     // 检查块是否已经被释放
     if (current->free == 1) {
-        fprintf(stderr, "Error: Double free detected!\n");
+        // 尝试释放已释放的块，直接返回
         return;
     }
     
@@ -303,9 +434,8 @@ void _free(void* ptr)
     // 合并相邻的空闲区块
     merge();
     
-    // 注意：暂时不调用try_return_to_os，因为它可能导致段错误
-    // 我们需要先修复munmap的使用方式
-    // try_return_to_os(current);
+    // 尝试将大内存块返回给操作系统
+try_return_to_os(current);
 }
 
 // print_heap()函数实现：用于打印堆内存状态
