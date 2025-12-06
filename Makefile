@@ -6,7 +6,7 @@ CFLAGS = -Wall -Wextra -std=c99 -g
 INCLUDES = -I. -Iinclude
 
 # 目标文件
-TARGETS = memory_consumption memory_management_test test_script comprehensive_test boundary_test demo_memory_management
+TARGETS = memory_consumption memory_management_test test_script comprehensive_test boundary_test demo_memory_management dynamic_expansion_test simple_expansion_test
 
 # 源文件
 MM_SRC = src/memory_management.c
@@ -21,6 +21,10 @@ COMPREHENSIVE_TEST_SRC = tests/comprehensive_test.c
 COMPREHENSIVE_TEST_OBJ = $(COMPREHENSIVE_TEST_SRC:.c=.o)
 BOUNDARY_TEST_SRC = tests/boundary_test.c
 BOUNDARY_TEST_OBJ = $(BOUNDARY_TEST_SRC:.c=.o)
+DYNAMIC_EXPANSION_TEST_SRC = tests/dynamic_expansion_test.c
+DYNAMIC_EXPANSION_TEST_OBJ = $(DYNAMIC_EXPANSION_TEST_SRC:.c=.o)
+SIMPLE_EXPANSION_TEST_SRC = tests/simple_expansion_test.c
+SIMPLE_EXPANSION_TEST_OBJ = $(SIMPLE_EXPANSION_TEST_SRC:.c=.o)
 DEMO_SRC = demo_memory_management.c
 DEMO_OBJ = $(DEMO_SRC:.c=.o)
 
@@ -49,6 +53,14 @@ boundary_test: $(MM_OBJ) $(BOUNDARY_TEST_OBJ)
 
 # 编译演示程序
 demo_memory_management: $(MM_OBJ) $(DEMO_OBJ)
+	$(CC) $(CFLAGS) $(INCLUDES) -o $@ $^
+
+# 编译动态扩展测试程序
+dynamic_expansion_test: $(MM_OBJ) $(DYNAMIC_EXPANSION_TEST_OBJ)
+	$(CC) $(CFLAGS) $(INCLUDES) -o $@ $^
+
+# 编译简单动态扩展测试程序
+simple_expansion_test: $(MM_OBJ) $(SIMPLE_EXPANSION_TEST_OBJ)
 	$(CC) $(CFLAGS) $(INCLUDES) -o $@ $^
 
 # 编译规则
@@ -84,5 +96,13 @@ run_boundary_test:
 # 运行演示程序
 run_demo:
 	./demo_memory_management
+
+# 运行动态扩展测试
+run_dynamic_expansion_test:
+	./dynamic_expansion_test
+
+# 运行简单动态扩展测试
+run_simple_expansion_test:
+	./simple_expansion_test
 
 .PHONY: all clean run_mm_test run_mc_test run_ts_test run_comprehensive_test run_boundary_test run_demo

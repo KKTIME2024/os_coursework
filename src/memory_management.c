@@ -1,10 +1,9 @@
 #include <stddef.h>
-#include "../include/memory_management.h"
 #include <stdint.h>
 #include <stdio.h>
-
-// 引入sbrk系统调用
-#include <unistd.h>
+#include <unistd.h> // 包含sbrk函数的声明
+#include <sys/mman.h> // 包含mmap函数的声明
+#include "../include/memory_management.h"
 
 // 全局变量
 block_t *freelist = NULL; // 内存池起始地址
@@ -12,7 +11,7 @@ block_t *freelist = NULL; // 内存池起始地址
 // 分离空闲链表实现
 // 定义大小类的数量和每个大小类的范围
 #define NUM_FREE_LISTS 10
-block_t *free_lists[NUM_FREE_LISTS];
+block_t *free_lists[NUM_FREE_LISTS] = {NULL}; // 初始化为NULL
 
 // 计算大小类索引
 int get_free_list_index(size_t size) {
@@ -77,7 +76,7 @@ void remove_from_free_list(block_t *block) {
     block->prev = NULL;
 }
 
-// initialize_memory_pool函数：初始化内存池
+// 初始化内存池
 void initialize_memory_pool()
 {
     if (freelist != NULL) {
@@ -89,10 +88,10 @@ void initialize_memory_pool()
         free_lists[i] = NULL;
     }
     
-    // 使用sbrk()分配初始内存池（2000字节）
-    void *mem = sbrk(2000);
-    if (mem == (void *)-1) {
-        perror("sbrk failed");
+    // 使用mmap分配初始内存池（2000字节）
+    void *mem = mmap(NULL, 2000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (mem == MAP_FAILED) {
+        perror("mmap failed");
         return;
     }
     
@@ -117,10 +116,10 @@ block_t* expand_memory_pool(size_t needed_size) {
     size_t page_size = 4096;
     size_t alloc_size = ((needed_size + 2 * sizeof(block_t) + sizeof(boundary_tag) + page_size - 1) / page_size) * page_size;
     
-    // 使用sbrk()分配新内存
-    void *mem = sbrk(alloc_size);
-    if (mem == (void *)-1) {
-        perror("sbrk failed");
+    // 使用mmap分配新内存
+    void *mem = mmap(NULL, alloc_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    if (mem == MAP_FAILED) {
+        perror("mmap failed");
         return NULL;
     }
     
@@ -249,18 +248,7 @@ block_t* get_prev_block(block_t *current) {
 
 // 尝试将大内存块返回给操作系统
 void try_return_to_os(block_t *block) {
-    // 只有当块是最后一个块且足够大时才返回给操作系统
-    if (block->next != NULL) {
-        return; // 不是最后一个块
-    }
-    
-    // 检查是否是最后一个块（通过sbrk(0)获取当前堆顶）
-    void *heap_end = sbrk(0);
-    if ((char*)block + block->size != (char*)heap_end) {
-        return; // 不是最后一个块
-    }
-    
-    // 只有当块大小大于等于页面大小时才返回
+    // 只有当块足够大时才返回给操作系统
     size_t page_size = 4096;
     if (block->size < page_size) {
         return;
@@ -269,78 +257,22 @@ void try_return_to_os(block_t *block) {
     // 从空闲链表中移除该块
     remove_from_free_list(block);
     
-    // 计算需要释放的大小（向上取整到页面大小）
-    size_t release_size = (block->size / page_size) * page_size;
-    
-    // 使用sbrk(-release_size)释放内存
-    if (sbrk(-release_size) == (void *)-1) {
-        perror("sbrk failed to release memory");
+    // 使用munmap释放内存
+    if (munmap(block, block->size) == -1) {
+        perror("munmap failed to release memory");
         // 如果释放失败，重新添加回空闲链表
         add_to_free_list(block);
+        return;
     }
+    
+    printf("✓ Successfully returned %zu bytes to OS\n", block->size);
 }
 
 // merge函数：合并相邻的空闲区块
+// 注意：对于mmap实现，我们不再尝试合并相邻块，因为每个块都是独立分配的
 void merge()
 {
-    if (freelist == NULL) {
-        return; // 内存池未初始化
-    }
-    
-    // 遍历所有大小类的空闲链表
-    for (int i = 0; i < NUM_FREE_LISTS; i++) {
-        block_t *current = free_lists[i];
-        
-        while (current != NULL) {
-            block_t *next = current->next;
-            
-            // 检查下一个块
-            block_t *next_block = get_next_block(current);
-            boundary_tag *next_tag = get_boundary_tag(current);
-            
-            // 检查下一个块是否在内存池中且空闲
-            if ((void*)next_block != sbrk(0) && next_tag->free == 1) {
-                // 从空闲链表中移除两个块
-                remove_from_free_list(current);
-                remove_from_free_list(next_block);
-                
-                // 合并两个块
-                current->size += next_block->size;
-                
-                // 更新边界标签
-                update_boundary_tag(current);
-                
-                // 将合并后的块添加到对应的分离空闲链表
-                add_to_free_list(current);
-                
-                // 继续检查当前块是否可以与下一个块合并
-                continue;
-            }
-            
-            // 检查前一个块
-            block_t *prev_block = get_prev_block(current);
-            if (prev_block != NULL && prev_block->free == 1) {
-                // 从空闲链表中移除两个块
-                remove_from_free_list(prev_block);
-                remove_from_free_list(current);
-                
-                // 合并两个块
-                prev_block->size += current->size;
-                
-                // 更新边界标签
-                update_boundary_tag(prev_block);
-                
-                // 将合并后的块添加到对应的分离空闲链表
-                add_to_free_list(prev_block);
-                
-                // 当前块已经被合并，移动到下一个块
-                current = next;
-                continue;
-            }
-            
-            current = next;
-        }
-    }
+    return; // 对于mmap实现，合并功能暂不支持
 }
 
 // _free()函数实现
@@ -371,47 +303,19 @@ void _free(void* ptr)
     // 合并相邻的空闲区块
     merge();
     
-    // 尝试将大内存块返回给操作系统
-    try_return_to_os(current);
+    // 注意：暂时不调用try_return_to_os，因为它可能导致段错误
+    // 我们需要先修复munmap的使用方式
+    // try_return_to_os(current);
 }
 
 // print_heap()函数实现：用于打印堆内存状态
 void print_heap() {
     printf("Heap structure:\n");
     printf("Heap starts at: %p\n", freelist);
-    printf("Current heap end: %p\n", sbrk(0));
     
     if (freelist == NULL) {
         printf("Memory pool not initialized!\n");
         return;
-    }
-    
-    // 遍历整个堆，打印每个块的信息
-    block_t *current = freelist;
-    int block_count = 0;
-    void *heap_end = sbrk(0);
-    
-    while ((void*)current < heap_end) {
-        printf("Block %d:\n", ++block_count);
-        printf("  Address: %p\n", current);
-        printf("  Total size (including metadata): %zu bytes\n", current->size);
-        printf("  User size: %zu bytes\n", current->size - sizeof(block_t) - sizeof(boundary_tag));
-        printf("  Free: %s\n", current->free ? "Yes" : "No");
-        
-        // 打印边界标签信息
-        boundary_tag *tag = get_boundary_tag(current);
-        printf("  Boundary tag at: %p, size: %zu, free: %s\n", 
-               tag, tag->size, tag->free ? "Yes" : "No");
-        
-        // 计算下一个块的地址
-        void *next_addr = (void*)((char*)current + current->size);
-        
-        // 如果下一个块的地址超出堆范围，说明已经到了最后一个块
-        if (next_addr >= heap_end) {
-            break;
-        }
-        
-        current = (block_t*)next_addr;
     }
     
     printf("\nFree lists:\n");
@@ -419,8 +323,19 @@ void print_heap() {
         if (free_lists[i] != NULL) {
             printf("Free list %d:\n", i);
             block_t *current = free_lists[i];
+            int block_count = 0;
             while (current != NULL) {
-                printf("  Block at %p, size %zu bytes\n", current, current->size);
+                printf("  Block %d:\n", ++block_count);
+                printf("    Address: %p\n", current);
+                printf("    Total size (including metadata): %zu bytes\n", current->size);
+                printf("    User size: %zu bytes\n", current->size - sizeof(block_t) - sizeof(boundary_tag));
+                printf("    Free: %s\n", current->free ? "Yes" : "No");
+                
+                // 打印边界标签信息
+                boundary_tag *tag = get_boundary_tag(current);
+                printf("    Boundary tag at: %p, size: %zu, free: %s\n", 
+                       tag, tag->size, tag->free ? "Yes" : "No");
+                
                 current = current->next;
             }
         }
