@@ -29,21 +29,27 @@
 
 ```
 os_coursework/
-├── include/
-│   └── memory_management.h    # 内存管理头文件
-├── src/
-│   ├── memory_management.c    # 内存管理实现
-│   └── memory_consumption.c   # 内存消耗监控
-├── tests/
-│   ├── memory_management_test.c      # 基本测试
-│   ├── comprehensive_test.c          # 综合测试
-│   ├── boundary_test.c               # 边界测试
-│   ├── dynamic_expansion_test.c      # 动态扩展测试
-│   ├── simple_expansion_test.c       # 简单扩展测试
-│   ├── return_to_os_test.c           # 内存返回OS测试
-│   └── mmap_test.c                   # mmap功能测试
-├── demo_memory_management.c          # 演示程序
+├── .gitignore                        # Git忽略文件配置
+├── ISSUES.md                         # 问题跟踪文档
 ├── Makefile                          # 构建系统
+├── README.md                         # 项目说明文档
+├── XJCO2211_compliance_report.txt    # 合规性报告
+├── demo_memory_management.c          # 演示程序
+├── docs/                             # 文档目录
+├── include/
+│   └── memory_management.h           # 内存管理头文件
+├── src/
+│   ├── memory_management.c           # 内存管理实现
+│   └── memory_consumption.c          # 内存消耗监控
+├── submission_excluded/              # 不需要提交的文件
+├── tests/
+│   ├── boundary_test.c               # 边界测试
+│   ├── comprehensive_test.c          # 综合测试
+│   ├── dynamic_expansion_test.c      # 动态扩展测试
+│   ├── memory_management_test.c      # 基本测试
+│   ├── mmap_test.c                   # mmap功能测试
+│   ├── return_to_os_test.c           # 内存返回OS测试
+│   └── simple_expansion_test.c       # 简单扩展测试
 └── 完成情况报告.md                     # 项目完成报告
 ```
 
@@ -82,6 +88,9 @@ make run_simple_expansion_test
 
 # 内存返回OS测试
 make run_return_to_os_test
+
+# mmap功能测试
+make run_mmap_test
 ```
 
 ### 清理构建文件
@@ -117,6 +126,9 @@ make clean
 - ✅ 释放非分配内存的安全处理
 - ✅ 动态内存池扩展
 - ✅ 内存返回操作系统
+- ✅ mmap系统调用功能
+- ✅ 边界标签技术实现
+- ✅ 分离空闲链表管理
 
 ## 注意事项
 

@@ -6,7 +6,7 @@ CFLAGS = -Wall -Wextra -std=c99 -g
 INCLUDES = -I. -Iinclude
 
 # 目标文件
-TARGETS = memory_consumption memory_management_test test_script comprehensive_test boundary_test demo_memory_management dynamic_expansion_test simple_expansion_test return_to_os_test
+TARGETS = memory_consumption memory_management_test test_script comprehensive_test boundary_test demo_memory_management dynamic_expansion_test simple_expansion_test return_to_os_test mmap_test
 
 # 源文件
 MM_SRC = src/memory_management.c
@@ -29,6 +29,8 @@ DEMO_SRC = demo_memory_management.c
 DEMO_OBJ = $(DEMO_SRC:.c=.o)
 RETURN_TO_OS_TEST_SRC = tests/return_to_os_test.c
 RETURN_TO_OS_TEST_OBJ = $(RETURN_TO_OS_TEST_SRC:.c=.o)
+MMAP_TEST_SRC = tests/mmap_test.c
+MMAP_TEST_OBJ = $(MMAP_TEST_SRC:.c=.o)
 
 # 默认目标
 all: $(TARGETS)
@@ -67,6 +69,10 @@ simple_expansion_test: $(MM_OBJ) $(SIMPLE_EXPANSION_TEST_OBJ)
 
 # 编译内存返回操作系统测试程序
 return_to_os_test: $(MM_OBJ) $(RETURN_TO_OS_TEST_OBJ)
+	$(CC) $(CFLAGS) $(INCLUDES) -o $@ $^
+
+# 编译mmap测试程序
+mmap_test: $(MM_OBJ) $(MMAP_TEST_OBJ)
 	$(CC) $(CFLAGS) $(INCLUDES) -o $@ $^
 
 # 编译规则
@@ -115,4 +121,8 @@ run_dynamic_expansion_test:
 run_simple_expansion_test:
 	./simple_expansion_test
 
-.PHONY: all clean run_mm_test run_mc_test run_ts_test run_comprehensive_test run_boundary_test run_demo
+# 运行mmap测试
+run_mmap_test:
+	./mmap_test
+
+.PHONY: all clean run_mm_test run_mc_test run_ts_test run_comprehensive_test run_boundary_test run_demo run_mmap_test
