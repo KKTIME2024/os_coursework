@@ -401,6 +401,11 @@ void _free(void* ptr)
         return;  // 检查空指针
     }
     
+    // 检查内存池是否初始化
+    if (freelist == NULL) {
+        return;  // 内存池未初始化，无法处理
+    }
+    
     // 防止指针下溢
     if ((uintptr_t)ptr < sizeof(block_t)) {
         // 指针过小，无法指向有效块
@@ -410,9 +415,29 @@ void _free(void* ptr)
     // 计算区块头部指针
     block_t* current = (block_t*)((char*)ptr - sizeof(block_t)); 
     
+    // 检查块是否在内存池中（这是最关键的检查）
+    // 注意：这只是一个基本检查，对于多块内存池需要更复杂的实现
+    // 但对于当前的单块实现已经足够
+    if ((uintptr_t)current < (uintptr_t)freelist || (uintptr_t)current >= (uintptr_t)freelist + 2000) {
+        // 指针不在内存池中，直接返回
+        return;
+    }
+    
+    // 检查块是否与内存池边界对齐（简单的有效性检查）
+    if (((uintptr_t)current - (uintptr_t)freelist) % 8 != 0) {
+        // 块地址不对齐，很可能是无效指针
+        return;
+    }
+    
     // 检查块大小是否有效（至少包含头部和边界标签）
     if (current->size < sizeof(block_t) + sizeof(boundary_tag)) {
         // 块大小过小，无效
+        return;
+    }
+    
+    // 检查块是否超过内存池范围
+    if ((uintptr_t)current + current->size > (uintptr_t)freelist + 2000) {
+        // 块超出内存池范围，无效
         return;
     }
     
