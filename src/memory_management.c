@@ -147,12 +147,12 @@ void print_heap() {
         // 计算下一个区块的地址
         void* next_block = (void*)((char*)cur_block + sizeof(block_t) + cur_block_ptr->size);
         
-        // 打印当前区块信息
+        // 打印当前区块信息（严格按照助教要求的格式）
         printf("Block%d: addr=%p | size: %zu | is_available: %d | next=%p\n", 
                index++, 
                (void*)cur_block_ptr, 
-               cur_block_ptr->size, 
-               cur_block_ptr->free, 
+               cur_block_ptr->size + sizeof(block_t), // 显示总大小（包括元数据）
+               cur_block_ptr->free,
                next_block);
         
         // 移动到下一个区块
