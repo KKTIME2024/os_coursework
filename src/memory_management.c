@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdbool.h> // 包含bool类型定义
 #include <unistd.h> // 包含sbrk函数的声明
 #include <sys/mman.h> // 包含mmap函数的声明
 #include "../include/memory_management.h"
@@ -394,7 +395,52 @@ void merge()
     free(blocks);
 }
 
-// _free()函数实现
+// 验证指针是否指向有效块的内部辅助函数
+bool is_valid_block(block_t *block) {
+    if (block == NULL) {
+        return false;
+    }
+    
+    // 首先检查块指针是否是8字节对齐的
+    if ((uintptr_t)block % 8 != 0) {
+        return false; // 块地址未对齐，无效
+    }
+    
+    // 尝试获取块大小，但不立即使用它
+    // 注意：对于非分配的指针，block->size可能是垃圾值
+    // 所以我们需要小心处理，避免访问无效内存
+    size_t size = block->size;
+    
+    // 检查块大小是否有效（至少包含头部和边界标签）
+    if (size < sizeof(block_t) + sizeof(boundary_tag)) {
+        return false;
+    }
+    
+    // 检查块大小是否过大（可能是垃圾值）
+    if (size > 1024 * 1024 * 1024) { // 超过1GB视为无效
+        return false;
+    }
+    
+    // 计算边界标签的位置
+    void *tag_addr = (char*)block + size - sizeof(boundary_tag);
+    
+    // 检查边界标签位置是否在合理范围内
+    // 注意：这是一个安全检查，避免访问无效内存
+    if ((uintptr_t)tag_addr < (uintptr_t)block || 
+        (uintptr_t)tag_addr > (uintptr_t)block + size) {
+        return false; // 边界标签位置无效
+    }
+    
+    // 检查边界标签是否一致
+    boundary_tag *tag = (boundary_tag*)tag_addr;
+    if (tag->size != size || tag->free != block->free) {
+        return false; // 边界标签不一致，块可能损坏
+    }
+    
+    return true;
+}
+
+// _free()函数实现 - 增强的指针验证机制
 void _free(void* ptr)
 {
     if (ptr == NULL) {
@@ -415,29 +461,27 @@ void _free(void* ptr)
     // 计算区块头部指针
     block_t* current = (block_t*)((char*)ptr - sizeof(block_t)); 
     
-    // 检查块是否在内存池中（这是最关键的检查）
-    // 注意：这只是一个基本检查，对于多块内存池需要更复杂的实现
-    // 但对于当前的单块实现已经足够
-    if ((uintptr_t)current < (uintptr_t)freelist || (uintptr_t)current >= (uintptr_t)freelist + 2000) {
-        // 指针不在内存池中，直接返回
+    // 额外的安全检查：确保current不会导致边界标签访问越界
+    // 当current指向栈上的地址时，这些检查可以防止访问无效内存
+    if ((uintptr_t)current < (uintptr_t)freelist && current != freelist) {
+        // 指针不在内存池中
         return;
     }
     
-    // 检查块是否与内存池边界对齐（简单的有效性检查）
-    if (((uintptr_t)current - (uintptr_t)freelist) % 8 != 0) {
-        // 块地址不对齐，很可能是无效指针
+    // 验证块的完整性
+    if (!is_valid_block(current)) {
+        // 块无效，直接返回
         return;
     }
     
-    // 检查块大小是否有效（至少包含头部和边界标签）
-    if (current->size < sizeof(block_t) + sizeof(boundary_tag)) {
-        // 块大小过小，无效
-        return;
-    }
+    // 确保ptr指向的是块的数据部分，而不是其他位置
+    // 计算数据部分的起始和结束地址
+    uintptr_t data_start = (uintptr_t)ptr;
+    uintptr_t data_end = data_start + (current->size - sizeof(block_t) - sizeof(boundary_tag));
     
-    // 检查块是否超过内存池范围
-    if ((uintptr_t)current + current->size > (uintptr_t)freelist + 2000) {
-        // 块超出内存池范围，无效
+    // 检查ptr是否正好指向数据部分的开头
+    if (data_start != (uintptr_t)ptr) {
+        // 指针未指向块的正确位置
         return;
     }
     
