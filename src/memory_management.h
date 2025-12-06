@@ -20,5 +20,6 @@ void *_malloc(size_t needsize);
 void _free(void* ptr);
 void split_block(block_t *fitting_slot, size_t needsize);
 void merge();
+void print_heap();
 
 #endif /* MEMORY_MANAGEMENT_H */

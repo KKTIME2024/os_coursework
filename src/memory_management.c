@@ -1,6 +1,7 @@
 #include <stddef.h>
 #include "memory_management.h"
 #include <stdint.h>
+#include <stdio.h>
 
 // 定义一个内存区块
 char memory[2000];
@@ -131,4 +132,31 @@ void _free(void* ptr)
         }
     }
     // 如果指针无效，直接返回，不做任何操作
+}
+
+// print_heap()函数实现：用于打印堆内存状态
+void print_heap() {
+    printf("============HEAP STATUS=============\n");
+    void* cur_block = memory; // 内存池起始地址
+    int index = 0;
+    
+    // 遍历内存池中的所有区块
+    while (cur_block < (void*)(memory + sizeof(memory))) {
+        block_t* cur_block_ptr = (block_t*)cur_block;
+        
+        // 计算下一个区块的地址
+        void* next_block = (void*)((char*)cur_block + sizeof(block_t) + cur_block_ptr->size);
+        
+        // 打印当前区块信息
+        printf("Block%d: addr=%p | size: %zu | is_available: %d | next=%p\n", 
+               index++, 
+               (void*)cur_block_ptr, 
+               cur_block_ptr->size, 
+               cur_block_ptr->free, 
+               next_block);
+        
+        // 移动到下一个区块
+        cur_block = next_block;
+    }
+    printf("====================================\n");
 }
