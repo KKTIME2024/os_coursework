@@ -1,0 +1,15 @@
+2.关于实验演示，稍后我会发一个print_heap（）函数，用于格式化查看堆区域内存变化，
+
+void print_heap() {
+  printf("============HEAP STATUS=============\n");
+  void* cur_block = start_brk;
+  int index = 0;
+  while (cur_block < end_brk) {
+    mem_control_block* cur_block_ptr = (mem_control_block*) cur_block;
+    printf("Block%d: addr=%p |size: %zu | is_available: %d | next=%p\n", index++ ,(void*)cur_block_ptr, cur_block_ptr->size, cur_block_ptr->is_available,(void*)cur_block + cur_block_ptr->size);
+    cur_block = cur_block + cur_block_ptr->size;
+  }
+  printf("====================================\n");
+}
+
+这是print_heap（）函数参考，同学们可以这样写也可以按自己的想法写，但是最后呈现的效果必须是这样的

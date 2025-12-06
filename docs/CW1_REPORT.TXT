@@ -1,0 +1,65 @@
+XJCO2211 Coursework Report: Memory Management Implementation
+Student Name: [Jiawen Kang]
+Student ID: [2023115877]
+Date: [Submission Date]
+
+1. Introduction
+This report documents the implementation of custom memory management functions for the XJCO2211 Operating Systems coursework. The primary objective was to develop _malloc() and _free() functions that mimic the behavior of standard C library functions while incorporating efficient memory management techniques. 
+
+2. Implementation Approach
+2.1 Memory Usage Monitoring
+The initial task involved creating a memory monitoring utility to understand system memory behavior. The memory_consumption.c program was designed to:
+
+Accept command-line arguments specifying memory allocation size in megabytes
+Dynamically allocate arrays and perform continuous read/write operations
+Run for specified durations to observe memory usage patterns
+
+
+
+2.2 Malloc Function Implementation
+The _malloc() function was designed with the following considerations:
+
+Memory Allocation Strategy:
+
+2.3 Free Function Implementation
+
+3. Design Principles and Architecture
+3.1 Overall System Design
+The memory management system follows a modular design with clear separation of concerns:
+
+3.2 Buddy System Implementation
+3.3 Alignment and Padding Strategy
+To ensure proper alignment:
+
+4. Challenges and Solutions
+4.1 Challenge: Memory Fragmentation
+Problem: Initial implementation suffered from significant external fragmentation due to inefficient merging.
+
+Solution:
+
+4.2 Challenge: Performance Optimization
+Problem: Naive free list traversal resulted in O(n) allocation times.
+
+Solution: 
+
+4.3 Challenge: OS Integration
+Problem: Determining when to return memory to the operating system.
+
+Solution: 
+
+5. Testing and Validation
+The implementation was rigorously tested using:
+
+
+6. Reflection and Learning Outcomes
+6.1 Technical Insights
+This implementation provided deep understanding of:
+
+6.2 Practical Skills Developed
+Enhanced C programming skills, particularly pointer manipulation and memory operations
+
+6.3 Areas for Improvement
+Future enhancements could include:
+
+7. Conclusion
+This coursework successfully implemented a functional memory management system that demonstrates key operating system concepts. The buddy system approach proved effective for managing dynamic memory allocation while minimizing fragmentation. The implementation not only met the specified requirements but also provided valuable insights into the complexities of memory management in modern operating systems.
