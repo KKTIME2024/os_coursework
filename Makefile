@@ -6,7 +6,7 @@ CFLAGS = -Wall -Wextra -std=c99 -g
 INCLUDES = -I.
 
 # 目标文件
-TARGETS = memory_consumption memory_management_test test_script
+TARGETS = memory_consumption memory_management_test test_script comprehensive_test boundary_test
 
 # 源文件
 MM_SRC = src/memory_management.c
@@ -17,6 +17,10 @@ MC_SRC = src/memory_consumption.c
 MC_OBJ = $(MC_SRC:.c=.o)
 TS_SRC = tests/test_script.c
 TS_OBJ = $(TS_SRC:.c=.o)
+COMPREHENSIVE_TEST_SRC = tests/comprehensive_test.c
+COMPREHENSIVE_TEST_OBJ = $(COMPREHENSIVE_TEST_SRC:.c=.o)
+BOUNDARY_TEST_SRC = tests/boundary_test.c
+BOUNDARY_TEST_OBJ = $(BOUNDARY_TEST_SRC:.c=.o)
 
 # 默认目标
 all: $(TARGETS)
@@ -31,6 +35,14 @@ memory_management_test: $(MM_OBJ) $(MM_TEST_OBJ)
 
 # 编译简单测试脚本
 test_script: $(TS_OBJ)
+	$(CC) $(CFLAGS) $(INCLUDES) -o $@ $^
+
+# 编译综合测试程序
+comprehensive_test: $(MM_OBJ) $(COMPREHENSIVE_TEST_OBJ)
+	$(CC) $(CFLAGS) $(INCLUDES) -o $@ $^
+
+# 编译边界测试程序
+boundary_test: $(MM_OBJ) $(BOUNDARY_TEST_OBJ)
 	$(CC) $(CFLAGS) $(INCLUDES) -o $@ $^
 
 # 编译规则
@@ -55,4 +67,12 @@ run_mc_test:
 run_ts_test:
 	./test_script
 
-.PHONY: all clean run_mm_test run_mc_test run_ts_test
+# 运行综合测试
+run_comprehensive_test:
+	./comprehensive_test
+
+# 运行边界测试
+run_boundary_test:
+	./boundary_test
+
+.PHONY: all clean run_mm_test run_mc_test run_ts_test run_comprehensive_test run_boundary_test
