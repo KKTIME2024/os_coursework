@@ -475,12 +475,11 @@ void _free(void* ptr)
     }
     
     // 确保ptr指向的是块的数据部分，而不是其他位置
-    // 计算数据部分的起始和结束地址
+    // 计算数据部分的起始地址
     uintptr_t data_start = (uintptr_t)ptr;
-    uintptr_t data_end = data_start + (current->size - sizeof(block_t) - sizeof(boundary_tag));
     
     // 检查ptr是否正好指向数据部分的开头
-    if (data_start != (uintptr_t)ptr) {
+    if (data_start != (uintptr_t)current + sizeof(block_t)) {
         // 指针未指向块的正确位置
         return;
     }

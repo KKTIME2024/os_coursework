@@ -4,6 +4,7 @@
 *.exe
 bin/
 build/
+memory_management_test
 
 # 调试文件
 *.dSYM/
@@ -14,5 +15,22 @@ build/
 # 日志文件
 *.log
 
-# VSCode配置（可选提交）
-.vscode/settings.json
+# IDE配置文件
+.vscode/
+src/.vscode/
+
+# 临时文件
+docs/~$CW1.docx
+
+# 演示相关文件
+README_demo.md
+demo_memory_management.c
+
+# 脚本文件
+scripts/
+src/memory_monitor.sh
+
+# 测试脚本
+test_script
+tests/test_script
+tests/test_script.c

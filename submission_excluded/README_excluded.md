@@ -1,0 +1,1 @@
+# 不需要提交的文件列表\n\n以下文件不需要提交给课程作业系统：\n\n## IDE配置文件\n- .vscode/\n- src/.vscode/\n\n## 临时文件\n- docs/~.docx\n\n## 编译生成的文件\n- memory_management_test\n- 所有以 .o 结尾的目标文件\n\n## 演示相关文件\n- README_demo.md\n- demo_memory_management.c\n\n## 脚本文件\n- scripts/\n- src/memory_monitor.sh\n\n## 测试脚本\n- test_script\n- tests/test_script\n- tests/test_script.c
