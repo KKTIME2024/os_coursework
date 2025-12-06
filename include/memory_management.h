@@ -6,11 +6,17 @@
 
 // 定义内存区块的结构体
 typedef struct block {
-    size_t size;                  //区块大小
+    size_t size;                  //区块大小（包括元数据）
     int free;                     //是否已使用
     struct block *next;           //指向下一个区块
     struct block *prev;           //指向前一个区块
 } block_t;
+
+// 定义边界标签结构体（与block_t大小相同，用于块末尾）
+typedef struct boundary_tag {
+    size_t size;                  //区块大小（包括元数据）
+    int free;                     //是否已使用
+} boundary_tag;
 
 // 全局变量声明
 extern block_t *freelist;
