@@ -1,5 +1,5 @@
 #include <stddef.h>
-#include "memory_management.h"
+#include "../include/memory_management.h"
 #include <stdint.h>
 #include <stdio.h>
 
@@ -9,6 +9,62 @@ char memory[2000];
 // 使用头文件中定义的block_t类型
 block_t *freelist;
 
+// 分离空闲链表实现
+// 定义大小类的数量和每个大小类的范围
+#define NUM_FREE_LISTS 10
+block_t *free_lists[NUM_FREE_LISTS];
+
+// 计算大小类索引
+int get_free_list_index(size_t size) {
+    if (size <= 64) return 0;
+    if (size <= 128) return 1;
+    if (size <= 256) return 2;
+    if (size <= 512) return 3;
+    if (size <= 1024) return 4;
+    if (size <= 2048) return 5;
+    if (size <= 4096) return 6;
+    if (size <= 8192) return 7;
+    if (size <= 16384) return 8;
+    return 9; // 大于16384字节
+}
+
+// 从全局空闲链表将区块添加到对应的分离空闲链表
+void add_to_free_list(block_t *block) {
+    if (block == NULL || block->free != 1) return;
+    
+    int index = get_free_list_index(block->size);
+    
+    // 将区块添加到对应大小类的空闲链表的头部
+    block->next = free_lists[index];
+    if (free_lists[index] != NULL) {
+        free_lists[index]->prev = block;
+    }
+    block->prev = NULL;
+    free_lists[index] = block;
+}
+
+// 从分离空闲链表中移除区块
+void remove_from_free_list(block_t *block) {
+    if (block == NULL) return;
+    
+    int index = get_free_list_index(block->size);
+    
+    // 移除区块
+    if (block->prev != NULL) {
+        block->prev->next = block->next;
+    } else {
+        // 这是链表的第一个元素
+        free_lists[index] = block->next;
+    }
+    
+    if (block->next != NULL) {
+        block->next->prev = block->prev;
+    }
+    
+    block->next = NULL;
+    block->prev = NULL;
+}
+
 // initialize_memory_pool函数：初始化内存池
 void initialize_memory_pool()
 {
@@ -16,17 +72,26 @@ void initialize_memory_pool()
         return; // 内存池已经初始化
     }
     
+    // 初始化所有分离空闲链表
+    for (int i = 0; i < NUM_FREE_LISTS; i++) {
+        free_lists[i] = NULL;
+    }
+    
     freelist = (void *)memory; // 将内存区块的起始地址赋值给freelist
-    freelist->size = sizeof(memory) - sizeof(block_t); // 设置区块大小
+    // 设置区块大小，只减去头部的大小
+    freelist->size = sizeof(memory) - sizeof(block_t);
     freelist->free = 1; // 标记为未使用
     freelist->next = NULL; // 下一个区块为空
+    freelist->prev = NULL; // 上一个区块为空
+    
+    // 将初始区块添加到对应的分离空闲链表
+    add_to_free_list(freelist);
 }
 
-// _malloc()函数实现 - 使用最佳适应算法
+// _malloc()函数实现 - 使用分离空闲链表（快速适应算法）
 void *_malloc(size_t needsize)
 {
     block_t *current; // 定义当前区块的指针
-    block_t *best_fit = NULL; // 最佳匹配区块
     void *result = NULL; // 储存结果指针
     
     if (needsize == 0) {
@@ -40,37 +105,35 @@ void *_malloc(size_t needsize)
         initialize_memory_pool(); // 如果内存池未初始化，则初始化
     }
     
-    current = freelist; // 将当前区块指针指向内存池的起始位置
+    // 从对应大小类的空闲链表开始查找
+    int index = get_free_list_index(needsize);
     
-    // 遍历区块链表，寻找最合适的区块（最佳适应算法）
-    while (current != NULL)
-    {
-        if (current->free == 1 && current->size >= needsize)
-        {
-            // 如果是第一个合适的区块，或者当前区块比之前找到的更合适
-            if (best_fit == NULL || current->size < best_fit->size)
-            {
-                best_fit = current;
-            }
-        }
-        current = current->next;
-    }
-    
-    // 如果找到合适的区块
-    if (best_fit != NULL)
-    {
-        // 无论是否分割，都将区块标记为已使用并返回指针
-        best_fit->free = 0; // 标记为已使用
-        result = (void*)((char*)best_fit + sizeof(block_t)); // 将结果指针指向区块数据部分
+    // 遍历所有合适的大小类，从当前大小类开始
+    for (int i = index; i < NUM_FREE_LISTS; i++) {
+        current = free_lists[i];
         
-        // 如果找到一个比所需大小大的区块，并且剩余空间足够大到可以分割出一个新的区块头部
-        if (best_fit->size > (needsize + sizeof(block_t)))
-        {
-            split_block(best_fit, needsize); // 分割区块
+        // 在当前大小类的空闲链表中查找合适的区块
+        while (current != NULL) {
+            if (current->free == 1 && current->size >= needsize) {
+                // 从分离空闲链表中移除找到的区块
+                remove_from_free_list(current);
+                
+                // 将区块标记为已使用
+                current->free = 0;
+                result = (void*)((char*)current + sizeof(block_t)); // 将结果指针指向区块数据部分
+                
+                // 如果找到一个比所需大小大的区块，并且剩余空间足够大到可以分割出一个新的区块头部
+                if (current->size > (needsize + sizeof(block_t))) {
+                    split_block(current, needsize); // 分割区块
+                }
+                
+                return result;
+            }
+            current = current->next;
         }
     }
     
-    return result; // 没有足够的内存或找到合适的区块，返回相应结果
+    return NULL; // 没有足够的内存或找到合适的区块，返回相应结果
 }
 
 // split_block函数：分割内存块
@@ -84,10 +147,13 @@ void split_block(block_t *fitting_slot, size_t needsize) // 指向找到的足�
     block_t *new = (block_t*)((char*)fitting_slot + sizeof(block_t) + needsize);
     new->size = fitting_slot->size - needsize - sizeof(block_t); // 设置新区块的大小
     new->free = 1; // 标记为未使用
-    new->next = fitting_slot->next; // 将新区块的下一个指针指向原区块的下一个区块
-    fitting_slot->size = needsize; // 调整原区块的大小
-    fitting_slot->free = 0; // 标记为已使用
-    fitting_slot->next = new; // 将原区块的下一个指针指向新区块
+    
+    // 调整原区块的大小
+    fitting_slot->size = needsize;
+    fitting_slot->free = 0;
+    
+    // 将新区块添加到对应的分离空闲链表
+    add_to_free_list(new);
 }
 
 // merge函数：合并相邻的空闲区块
@@ -97,18 +163,35 @@ void merge()
         return; // 内存池未初始化
     }
     
-    block_t *current = freelist; // 将当前区块指针指向内存池的起始位置
+    // 遍历整个内存池，检查相邻的空闲块
+    block_t *current = (block_t *)memory;
+    block_t *next_block = NULL;
     
-    while (current != NULL && current->next != NULL) // 遍历区块链表
-    {
-        if (current->free == 1 && current->next->free == 1) // 如果当前区块和下一个区块都未使用
-        {
-            current->size += (current->next->size) + sizeof(block_t); // 合并区块
-            current->next = current->next->next; // 调整下一个指针
+    while ((void*)current < (void*)(memory + sizeof(memory))) {
+        // 计算下一个块的地址
+        void *next_addr = (void*)((char*)current + sizeof(block_t) + current->size);
+        
+        // 如果下一个块的地址超出内存池范围，说明已经到了最后一个块
+        if (next_addr >= (void*)(memory + sizeof(memory))) {
+            break;
         }
-        else
-        {
-            current = current->next; // 移动到下一个区块
+        
+        next_block = (block_t*)next_addr;
+        
+        // 如果当前块和下一个块都是空闲的，进行合并
+        if (current->free == 1 && next_block->free == 1) {
+            // 从分离空闲链表中移除两个块
+            remove_from_free_list(current);
+            remove_from_free_list(next_block);
+            
+            // 合并两个块
+            current->size += (next_block->size + sizeof(block_t));
+            
+            // 将合并后的块添加到对应的分离空闲链表
+            add_to_free_list(current);
+        } else {
+            // 否则移动到下一个块
+            current = next_block;
         }
     }
 }
@@ -127,8 +210,14 @@ void _free(void* ptr)
         
         // 验证计算出的区块头部是否在内存池范围内
         if ((void*)memory <= (void*)current && (void*)current < (void*)ptr) {
-            current->free = 1; // 标记为未使用
-            merge(); // 合并相邻的空闲区块
+            // 标记为未使用
+            current->free = 1;
+            
+            // 将区块添加到对应的分离空闲链表
+            add_to_free_list(current);
+            
+            // 合并相邻的空闲区块
+            merge();
         }
     }
     // 如果指针无效，直接返回，不做任何操作

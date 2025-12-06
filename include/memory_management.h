@@ -9,6 +9,7 @@ typedef struct block {
     size_t size;                  //区块大小
     int free;                     //是否已使用
     struct block *next;           //指向下一个区块
+    struct block *prev;           //指向前一个区块
 } block_t;
 
 // 全局变量声明

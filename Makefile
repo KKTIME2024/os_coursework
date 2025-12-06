@@ -3,7 +3,7 @@
 # 编译器设置
 CC = gcc
 CFLAGS = -Wall -Wextra -std=c99 -g
-INCLUDES = -I.
+INCLUDES = -I. -Iinclude
 
 # 目标文件
 TARGETS = memory_consumption memory_management_test test_script comprehensive_test boundary_test demo_memory_management

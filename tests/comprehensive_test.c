@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <assert.h>
 #include <stdint.h>
-#include "../src/memory_management.h"
+#include "../include/memory_management.h"
 
 // 测试零大小分配
 void test_zero_size_allocation() {

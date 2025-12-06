@@ -1,7 +1,6 @@
 #include <stdio.h>
-#include <stdio.h>
 #include <assert.h>
-#include "../src/memory_management.h"
+#include "../include/memory_management.h"
 
 void test_memory_management() {
     printf("Testing memory management...\n");

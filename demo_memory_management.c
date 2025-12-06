@@ -1,5 +1,5 @@
 #include <stdio.h>
-#include "src/memory_management.h"
+#include "include/memory_management.h"
 
 int main() {
     // Initialize memory pool

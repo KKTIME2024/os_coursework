@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <assert.h>
 #include <stdint.h>
-#include "../src/memory_management.h"
+#include "../include/memory_management.h"
 
 // 测试重复释放
 void test_double_free() {
@@ -83,7 +83,8 @@ void test_max_allocation() {
     printf("\n=== 测试最大分配 ===\n");
     
     // 分配一个最大可能的内存块（考虑block_t的大小和内存对齐）
-    void *ptr = _malloc(1970); // 2000 - sizeof(block_t) = 2000 - 24 = 1976字节，再减去一点以确保安全
+    // block_t的实际大小是32字节，所以最大可用分配大小是2000 - 32 = 1968字节
+    void *ptr = _malloc(1968);
     assert(ptr != NULL);
     
     printf("✓ 最大内存分配测试通过\n");
